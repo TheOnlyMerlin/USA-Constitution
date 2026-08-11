@@ -1,5 +1,7 @@
 name: Fixup guard
 
+# This shouldn't happen!
+
 # Autosquash commits (fixup!/squash!/amend!) are meant to be rebased away before
 # review lands. This check fails while any are still in the pull request, so they
 # can't ride into master with the merge.
