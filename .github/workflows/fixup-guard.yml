@@ -1,0 +1,44 @@
+name: Fixup guard
+
+# Autosquash commits (fixup!/squash!/amend!) are meant to be rebased away before
+# review lands. This check fails while any are still in the pull request, so they
+# can't ride into master with the merge.
+
+on:
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  no-fixup-commits:
+    name: No fixup commits
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pull-requests: read
+
+    steps:
+      - name: Scan pull request commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # The commits API tops out at 250 commits per pull request.
+          offenders=$(
+            gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/commits" \
+              --jq '.[]
+                    | select(.commit.message | test("^(fixup|squash|amend)! "))
+                    | "  \(.sha[0:9])  \(.commit.message | split("\n")[0])"'
+          )
+
+          if [[ -n "$offenders" ]]; then
+            echo "$offenders"
+            echo "::error::Autosquash commits are still in this branch. Rebase them away with: git rebase -i --autosquash upstream/master"
+            exit 1
+          fi
+
+          echo "No fixup!/squash!/amend! commits."
